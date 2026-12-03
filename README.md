@@ -43,7 +43,52 @@ Then open `yolo_model.ipynb` with the `.venv` kernel. It trains the model, tests
 and has a `find_piece()` function that draws boxes around a piece in an image. Training takes about
 3 minutes per epoch on an M2 Max. The test results are saved to `results/initial_metrics.csv`.
 
+## App
+
+A local web app that walks you through building a real LEGO set:
+
+1. **Scan your pile:** upload a photo and the detector boxes every piece it finds.
+2. **Pick a build:** it suggests official LEGO sets you can build from those pieces ("ready to build") or
+   are only a few pieces short of ("almost"). You can let it ignore colors if you don't mind swapping them.
+3. **Build it:** a 3D view of each step (new pieces solid, older ones see-through) with the pieces you need.
+   "Find it" boxes that piece in your photo, numbered from most to least sure. "Can't find it" shows the
+   model's lower confidence guesses. "Got it" marks the piece as used so it isn't shown again.
+
+Set up (one time):
+
+```bash
+python scripts/download_ldraw.py     # LDraw parts library + official set models (about 30 min, ~600 MB)
+python scripts/prepare_builds.py     # turns the set models into step-by-step builds in data/builds
+```
+
+Run it:
+
+```bash
+python app/server.py                 # then open http://localhost:8000
+# to use a different model:
+BRICKFINDER_WEIGHTS=runs/some_run/weights/best.pt python app/server.py
+```
+
+How it works:
+
+- The builds are LDraw copies of real LEGO sets from the
+  [LDraw Official Model Repository](https://library.ldraw.org/omr). `prepare_builds.py` flattens each set into
+  one list of steps (sub-assemblies come first, like in the real instructions), skips minifigs and stickers,
+  and only keeps sets where every piece is one of the 200 B200 parts.
+- The server only suggests sets where the loaded model knows every piece, so more sets show up as the model
+  learns more parts.
+- Part numbers: LDraw renamed some parts since B200 was made (3023 is now 3023b), and mold versions like
+  3062a / 3062b look the same in a photo, so both are matched to the B200 part.
+- Colors: the app reads the detector's class names. `3001_brick_2x4` means part 3001 with no color.
+  `3001_m2` means part 3001 in B200 color m2 (Bright Red). B200 colors are turned into LDraw colors in
+  `app/detector.py`. If the detector doesn't know colors, builds are matched on shape only.
+- Files: `app/server.py` (FastAPI), `app/detector.py` (YOLO -> pieces), `app/static/` (the page; three.js
+  is in `app/static/vendor` so it works offline).
+
 ## Licenses
 
 - B200 LEGO detection dataset (Ronan Pickell): CC BY-SA 4.0
 - Ultralytics YOLO: AGPL-3.0
+- LDraw Parts Library: CC BY 2.0. LDraw OMR set models: CC BY 2.0 or 4.0 (the app shows each model's author)
+- three.js: MIT
+- LEGO® is a trademark of the LEGO Group, which does not sponsor or endorse this project

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BrickFinder</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/static/vendor/three/build/three.module.js",
+        "three/addons/": "/static/vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header>
+    <h1>BrickFinder</h1>
+    <nav>
+      <span id="nav-scan" class="active">1. Scan your pile</span>
+      <span id="nav-builds">2. Pick a build</span>
+      <span id="nav-build">3. Build it</span>
+    </nav>
+  </header>
+
+  <main>
+    <!-- 1. scan the pile -->
+    <section id="scan-view">
+      <div id="drop" class="drop">
+        <p class="big">Take a photo of your LEGO pile</p>
+        <p class="hint">Shoot from straight above with the pieces spread out and good light.</p>
+        <label class="button primary">Choose photo
+          <input type="file" id="photo-input" accept="image/*" hidden>
+        </label>
+        <p class="hint">or drag a photo here</p>
+      </div>
+      <p id="scan-status" class="status"></p>
+
+      <div id="scan-result" class="two-col" hidden>
+        <div class="photo-wrap">
+          <img id="scan-photo" alt="your pile">
+          <svg id="scan-boxes" aria-hidden="true"></svg>
+        </div>
+        <aside class="panel">
+          <h2 id="found-title"></h2>
+          <p id="color-note" class="note" hidden>This model doesn't know colors yet, so builds are matched on shape only.</p>
+          <label class="slider">
+            Count pieces the model is at least <b id="conf-label">25%</b> sure about
+            <input type="range" id="conf" min="5" max="90" step="5" value="25">
+          </label>
+          <ul id="found-list" class="piece-list"></ul>
+          <div class="row">
+            <button id="new-photo">New photo</button>
+            <button id="back-to-build" class="primary" hidden>Back to my build</button>
+            <button id="to-builds" class="primary">Find builds</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 2. pick a build -->
+    <section id="builds-view" hidden>
+      <div class="row between">
+        <h2>Builds you can make</h2>
+        <label class="check"><input type="checkbox" id="color-swaps"> Let me use different colors</label>
+      </div>
+      <p id="builds-status" class="status"></p>
+      <h3 id="ready-title">Ready to build</h3>
+      <div id="ready" class="cards"></div>
+      <h3 id="almost-title">Almost: missing a few pieces</h3>
+      <div id="almost" class="cards"></div>
+    </section>
+
+    <!-- 3. build it -->
+    <section id="build-view" hidden>
+      <div class="row between">
+        <div>
+          <h2 id="build-name"></h2>
+          <p id="build-meta" class="hint"></p>
+        </div>
+        <div class="row">
+          <button id="retake">Retake photo</button>
+          <button id="to-builds-2">Other builds</button>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="viewer-panel">
+          <div id="viewer"><p id="viewer-status" class="status">Loading 3D model...</p></div>
+          <div class="step-bar">
+            <button id="prev">&larr; Back</button>
+            <div class="progress">
+              <span id="step-label"></span>
+              <div class="bar"><div id="step-fill"></div></div>
+            </div>
+            <button id="next" class="primary">Next &rarr;</button>
+          </div>
+        </div>
+
+        <aside class="panel">
+          <div id="step-panel">
+            <h3>Pieces for this step</h3>
+            <ul id="step-pieces" class="piece-list"></ul>
+            <p id="rescan-hint" class="note" hidden>Taken a lot of pieces out? Retake the photo so the boxes stay right.</p>
+            <div class="photo-wrap small">
+              <img id="build-photo" alt="your pile">
+              <svg id="build-boxes" aria-hidden="true"></svg>
+            </div>
+            <p id="find-status" class="hint">Press "Find it" to see where a piece is in your photo.</p>
+          </div>
+          <div id="done-panel" hidden>
+            <h3>You built it!</h3>
+            <p id="done-summary"></p>
+            <button id="done-builds" class="primary">Build something else</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Set models from the <a href="https://library.ldraw.org/omr">LDraw Official Model Repository</a> and parts from the
+    LDraw Parts Library (CC BY 2.0 / 4.0). LEGO&reg; is a trademark of the LEGO Group, which does not sponsor or
+    endorse this project.
+  </footer>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
