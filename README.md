@@ -24,6 +24,32 @@ rendered images (2048x2048) with 400 pieces each. For now we only train on 10 pi
 - The model only uses shape for now. The `color_id` values (`m0`-`m39`) match real LEGO colors in
   `data/raw/color-scheme.png` (for example `m2` is Bright Red), so we can add color later.
 
+## Second dataset: B200C classification experiment
+
+The B200C LEGO Classification Dataset contains synthetic, photo-realistic 64x64 images
+organized by LEGO part ID. We downloaded 100 images for each of the same 10 target
+parts used by the detector (1,000 images total).
+
+Unlike the B200 detection dataset, B200C provides class labels but no bounding-box
+annotations. Therefore, it cannot directly train the existing object detector. We
+used it for a separate YOLO11n-cls image-classification experiment.
+
+- Split: 700 train / 150 validation / 150 test images.
+- Training: 50 epochs, 224x224 image size, batch size 32.
+- Test Top-1 accuracy: 82.0%.
+- Test Top-5 accuracy: 99.33%.
+- Detailed metrics: `results/b200c_classification_metrics.csv`.
+- Normalized confusion matrix: `results/b200c_classification_confusion_matrix.png`.
+
+The test set contains only 15 images per class, so these results are preliminary.
+This experiment demonstrates classification performance on individual cropped
+pieces; integration with the pile-image detection workflow has not been tested.
+
+Scripts:
+- `scripts/download_b200c.py` downloads the selected B200C images.
+- `scripts/prepare_b200c.py` creates the train/validation/test split.
+- `scripts/train_classifier.py` trains and evaluates the YOLO11n classifier.
+
 ## Setup
 
 ```bash
