@@ -13,3 +13,5 @@ data/builds/
 # training runs and model weights
 runs/
 *.pt
+data/b200c/
+data/b200c_split/

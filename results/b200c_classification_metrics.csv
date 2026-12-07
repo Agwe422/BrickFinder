@@ -1,0 +1,2 @@
+model,dataset,classes,train_images,val_images,test_images,epochs,image_size,batch_size,test_top1_accuracy,test_top5_accuracy
+YOLO11n-cls,B200C,10,700,150,150,50,224,32,0.82,0.993333
