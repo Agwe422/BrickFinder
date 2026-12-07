@@ -1,5 +1,5 @@
 # BrickFinder app server
-# run from the repo folder:  python app/server.py   then open http://localhost:8000
+# run from the repo folder:  python app/server.py   then open http://localhost:8001
 #
 # needs: data/builds (from scripts/prepare_builds.py) and the trained YOLO weights
 import io
@@ -21,6 +21,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILDS_DIR = f"{ROOT}/data/builds"
 # use a different model with:  BRICKFINDER_WEIGHTS=path/to/best.pt python app/server.py
 WEIGHTS = os.environ.get("BRICKFINDER_WEIGHTS", f"{ROOT}/runs/initial_yolo11s/weights/best.pt")
+# test mode: show every build even if the model doesn't know all its pieces (it only knows ~10 parts for now)
+# turn it off with:  BRICKFINDER_TEST_BUILDS=0 python app/server.py
+TEST_BUILDS = os.environ.get("BRICKFINDER_TEST_BUILDS", "1") == "1"
 
 with open(f"{BUILDS_DIR}/builds.json") as f:
     BUILDS = {b["id"]: b for b in json.load(f)}
@@ -30,10 +33,11 @@ with open(f"{BUILDS_DIR}/colors.json") as f:
     COLORS = json.load(f)
 
 detector = Detector(WEIGHTS, COLORS)
-# only suggest builds where the detector could find every piece
-BUILDS = {i: b for i, b in BUILDS.items() if all(p in detector.parts for p, _, _ in b["pieces"])}
+# only suggest builds where the detector could find every piece (unless testing)
+if not TEST_BUILDS:
+    BUILDS = {i: b for i, b in BUILDS.items() if all(p in detector.parts for p, _, _ in b["pieces"])}
 print(f"loaded {os.path.relpath(WEIGHTS, ROOT)}: {len(detector.parts)} parts, "
-      f"knows color: {detector.knows_color}, {len(BUILDS)} builds")
+      f"knows color: {detector.knows_color}, {len(BUILDS)} builds" + (" (test mode: showing all)" if TEST_BUILDS else ""))
 
 scans = {}  # scan id -> jpeg bytes (the last few photos)
 
@@ -51,6 +55,7 @@ def info():
         "knows_color": detector.knows_color,
         "num_parts": len(detector.parts),
         "num_builds": len(BUILDS),
+        "test_builds": TEST_BUILDS,
         "parts": PART_NAMES,
         "colors": {code: {"name": c["name"], "hex": c["hex"]} for code, c in COLORS.items()},
     }
@@ -105,7 +110,7 @@ def suggest(pile: Pile):
             if have[(p, c)] < n:
                 missing.append([p, c, n - have[(p, c)]])
         num_missing = sum(n for _, _, n in missing)
-        if num_missing > b["num_pieces"] * 0.25:
+        if num_missing > b["num_pieces"] * 0.25 and not TEST_BUILDS:
             continue  # too far off
         results.append({
             "id": b["id"],
@@ -141,4 +146,4 @@ def ldconfig():
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    uvicorn.run(app, host="127.0.0.1", port=8001)

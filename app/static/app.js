@@ -193,15 +193,20 @@ async function loadBuilds() {
   } else {
     $('builds-status').textContent = data.color_used ? '' : 'Colors are not being checked, so you might need to swap some colors.';
   }
+  if (state.info.test_builds) {
+    $('builds-status').textContent = `Test mode: showing every build, even though the model only knows `
+      + `${state.info.num_parts} kinds of pieces. ` + $('builds-status').textContent;
+  }
 
   document.querySelectorAll('.card').forEach(card => card.addEventListener('click', () => openBuild(card.dataset.id)));
 }
 
 function buildCard(b) {
-  const missing = b.missing.map(([part, color, n]) => {
+  let missing = b.missing.slice(0, 5).map(([part, color, n]) => {
     const c = colorInfo(color);
     return `${n}&times; ${partName(part)}${c ? ' (' + esc(c.name) + ')' : ''}`;
   }).join(', ');
+  if (b.missing.length > 5) missing += ` and ${b.missing.length - 5} more`;
   const id = esc(b.id);
   return `
     <button class="card" data-id="${id}">

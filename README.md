@@ -64,7 +64,7 @@ python scripts/prepare_builds.py     # turns the set models into step-by-step bu
 Run it:
 
 ```bash
-python app/server.py                 # then open http://localhost:8000
+python app/server.py                 # then open http://localhost:8001
 # to use a different model:
 BRICKFINDER_WEIGHTS=runs/some_run/weights/best.pt python app/server.py
 ```
@@ -76,7 +76,8 @@ How it works:
   one list of steps (sub-assemblies come first, like in the real instructions), skips minifigs and stickers,
   and only keeps sets where every piece is one of the 200 B200 parts.
 - The server only suggests sets where the loaded model knows every piece, so more sets show up as the model
-  learns more parts.
+  learns more parts. For now test mode is on, so every build shows up even if the model doesn't know its
+  pieces. Turn it off with `BRICKFINDER_TEST_BUILDS=0 python app/server.py`.
 - Part numbers: LDraw renamed some parts since B200 was made (3023 is now 3023b), and mold versions like
   3062a / 3062b look the same in a photo, so both are matched to the B200 part.
 - Colors: the app reads the detector's class names. `3001_brick_2x4` means part 3001 with no color.
