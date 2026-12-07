@@ -6,6 +6,9 @@ __pycache__/
 # images and generated data (too big for git)
 data/raw/
 data/yolo/
+data/ldraw/
+data/omr/
+data/builds/
 
 # training runs and model weights
 runs/
