@@ -6,6 +6,7 @@ __pycache__/
 # images and generated data (too big for git)
 data/raw/
 data/yolo/
+data/yolo_all/
 data/ldraw/
 data/omr/
 data/builds/
