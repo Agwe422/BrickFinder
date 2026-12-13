@@ -27,7 +27,10 @@ class Detector:
         if torch.backends.mps.is_available():
             self.device = "mps"
         elif torch.cuda.is_available():
-            self.device = 0
+            # use the strongest real GPU. on AMD PCs the CPU's built-in graphics shows up too (as device 0 on ours)
+            props = [torch.cuda.get_device_properties(i) for i in range(torch.cuda.device_count())]
+            self.device = max(range(len(props)),
+                              key=lambda i: (not getattr(props[i], "is_integrated", False), props[i].multi_processor_count))
         else:
             self.device = "cpu"
         # LEGO color id -> LDraw color code, using LDConfig.ldr

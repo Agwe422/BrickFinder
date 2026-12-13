@@ -7,7 +7,8 @@ See `CSC 4888 Project Proposal.pdf` for the full plan.
 ## First model
 
 YOLO11s (pretrained on COCO) fine-tuned on the B200 LEGO detection dataset. That dataset is 2000 computer
-rendered images (2048x2048) with 400 pieces each. For now we only train on 10 pieces; all the other parts are just background:
+rendered images (2048x2048) with 400 pieces each. The first model only learned 10 pieces; all the other parts were
+just background (the current model learns all 200, see [All 200 parts](#all-200-parts)):
 
 | Part | Piece | Part | Piece |
 |---|---|---|---|
@@ -50,7 +51,21 @@ Scripts:
 - `scripts/prepare_b200c.py` creates the train/validation/test split.
 - `scripts/train_classifier.py` trains and evaluates the YOLO11n classifier.
 
+## All 200 parts
+
+`scripts/train_detector.py` trains YOLO11s on every part in B200 (shape only, 200 classes), so nothing in the
+pile is background anymore. Same split, same augmentation as the augmented run, images at 1024.
+
+- Each image has about 400 pieces, and YOLO only keeps 300 boxes per image by default, which would cap
+  recall at 75%. Validation, testing and the app all keep up to 1000.
+- The test results are saved to `results/all_parts_metrics.csv`: one row per part, a row for the first
+  10 pieces (to compare with `results/augmented_full_metrics.csv`), and a row for all parts.
+- B200C isn't used for this model. Its images are the same kind of synthetic renders, and B200 already has
+  about 3,200 training boxes per part, so a second model wasn't worth the extra training and app work.
+
 ## Setup
+
+Mac:
 
 ```bash
 uv venv --python 3.12 .venv
@@ -58,16 +73,58 @@ uv pip install --python .venv/bin/python -r requirements.txt
 source .venv/bin/activate
 ```
 
+Windows with an AMD GPU (we use an RX 7900 GRE). PyTorch needs AMD's ROCm build instead of the normal one:
+
+1. Update AMD Software: Adrenalin to 26.11.2 or newer (needed by ROCm 10.2.0).
+2. Make the venv and install AMD's torch **before** the rest (in PowerShell, from the repo folder):
+
+   ```powershell
+   py -3.12 -m venv .venv
+   .venv\Scripts\activate
+   python -m pip install --index-url https://stable.repo.amd.com/rocm/whl-next/ --extra-index-url https://pypi.org/simple "torch[device-gfx1100]==2.15.0+rocm10.2.0" "torchvision[device-gfx1100]==0.29.2+rocm10.2.0"
+   python -m pip install -r requirements.txt
+   ```
+
+   `gfx1100` is the RX 7900 series. Other cards need their own `device-gfx...`, see AMD's
+   [install page](https://rocm.docs.amd.com/projects/ai-ecosystem/en/latest/frameworks/pytorch/install.html).
+3. Check that torch sees the GPU (ROCm shows up as `cuda`, so it should print `True` and the card's name), then
+   train a tiny model for 1 epoch to make sure training works:
+
+   ```powershell
+   python -c "import torch; print(torch.__version__, torch.version.hip, torch.cuda.is_available(), [torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())])"
+   yolo train model=yolo11n.pt data=coco8.yaml epochs=1 imgsz=640 device=1
+   ```
+
+   - On our PC the CPU's built-in graphics ("AMD Radeon(TM) Graphics") is device 0 and the RX 7900 GRE is
+     device 1, so use the number the check above prints for the real GPU.
+   - If Python crashes here, turn off "AMD Radeon(TM) Graphics" in Device Manager.
+   - If the loss becomes NaN or mAP stays at 0, train with `amp=False`.
+
+The scripts and the app pick the GPU on their own: `mps` on a Mac, otherwise the strongest AMD/NVIDIA GPU
+(skipping the CPU's built-in graphics), otherwise the CPU.
+
 ## Run
 
 ```bash
-bash scripts/download_data.sh            # downloads the images into data/raw (about 14 GB)
-python scripts/prepare_yolo_dataset.py   # makes the YOLO labels and split in data/yolo
+bash scripts/download_data.sh            # downloads the images into data/raw (about 14 GB), one Kaggle download
+python scripts/prepare_yolo_dataset.py   # makes the YOLO labels for all 200 parts in data/yolo_all
+python scripts/train_detector.py --epochs 1 --fraction 0.1 --name speed_test   # quick check of speed and memory
+python scripts/train_detector.py         # the full run -> runs/all_parts_yolo11s/weights/best.pt
 ```
 
-Then open `yolo_model.ipynb` with the `.venv` kernel. It trains the model, tests it on the test images,
-and has a `find_piece()` function that draws boxes around a piece in an image. Training takes about
-3 minutes per epoch on an M2 Max. The test results are saved to `results/initial_metrics.csv`.
+- On Windows without Git Bash, run the `kaggle datasets download ...` line from `scripts/download_data.sh` directly.
+- If the Kaggle CLI asks for a login, make an API token at kaggle.com → Settings → API.
+- If training stops partway, `python scripts/train_detector.py --resume` picks up from the last epoch.
+- `--batch` is 4 by default. With mosaic, some training images have 1000+ pieces, and batch 8 went past
+  the 16 GB card at epoch 10. On Windows the AMD driver then borrows system RAM instead of giving an out of
+  memory error, which made training crawl and crash, so the script also caps torch at 90% of the GPU's memory.
+- `--imgsz 1280` helps if small parts score badly, but it's slower.
+
+The first 10-piece model is still in `yolo_model.ipynb`. Make its dataset with
+`python scripts/prepare_yolo_dataset.py --parts 10` (in `data/yolo`), then open the notebook with the
+`.venv` kernel. It trains the model, tests it on the test images, and has a `find_piece()` function that
+draws boxes around a piece in an image. Training takes about 3 minutes per epoch on an M2 Max. The test
+results are saved to `results/initial_metrics.csv`.
 
 ## App
 
@@ -93,7 +150,11 @@ Run it:
 python app/server.py                 # then open http://localhost:8001
 # to use a different model:
 BRICKFINDER_WEIGHTS=runs/some_run/weights/best.pt python app/server.py
+# same thing in PowerShell:
+$env:BRICKFINDER_WEIGHTS="runs/some_run/weights/best.pt"; python app/server.py
 ```
+
+It uses `runs/all_parts_yolo11s/weights/best.pt` if it's there, otherwise the first 10-piece model.
 
 How it works:
 
@@ -101,9 +162,9 @@ How it works:
   [LDraw Official Model Repository](https://library.ldraw.org/omr). `prepare_builds.py` flattens each set into
   one list of steps (sub-assemblies come first, like in the real instructions), skips minifigs and stickers,
   and only keeps sets where every piece is one of the 200 B200 parts.
-- The server only suggests sets where the loaded model knows every piece, so more sets show up as the model
-  learns more parts. For now test mode is on, so every build shows up even if the model doesn't know its
-  pieces. Turn it off with `BRICKFINDER_TEST_BUILDS=0 python app/server.py`.
+- The server only suggests sets where the loaded model knows every piece. With the 200-part model, that's
+  every set. Test mode shows every build even if the model doesn't know its pieces. It turns on by itself
+  for a model that's missing parts (like the 10-piece one). Force it with `BRICKFINDER_TEST_BUILDS=1` or `0`.
 - Part numbers: LDraw renamed some parts since B200 was made (3023 is now 3023b), and mold versions like
   3062a / 3062b look the same in a photo, so both are matched to the B200 part.
 - Colors: the app reads the detector's class names. `3001_brick_2x4` means part 3001 with no color.

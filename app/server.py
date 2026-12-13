@@ -19,11 +19,12 @@ from detector import Detector
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILDS_DIR = f"{ROOT}/data/builds"
+# the model that knows all 200 parts (scripts/train_detector.py), or the first 10-piece model if that isn't trained yet
 # use a different model with:  BRICKFINDER_WEIGHTS=path/to/best.pt python app/server.py
-WEIGHTS = os.environ.get("BRICKFINDER_WEIGHTS", f"{ROOT}/runs/initial_yolo11s/weights/best.pt")
-# test mode: show every build even if the model doesn't know all its pieces (it only knows ~10 parts for now)
-# turn it off with:  BRICKFINDER_TEST_BUILDS=0 python app/server.py
-TEST_BUILDS = os.environ.get("BRICKFINDER_TEST_BUILDS", "1") == "1"
+DEFAULT_WEIGHTS = f"{ROOT}/runs/all_parts_yolo11s/weights/best.pt"
+if not os.path.exists(DEFAULT_WEIGHTS):
+    DEFAULT_WEIGHTS = f"{ROOT}/runs/initial_yolo11s/weights/best.pt"
+WEIGHTS = os.environ.get("BRICKFINDER_WEIGHTS", DEFAULT_WEIGHTS)
 
 with open(f"{BUILDS_DIR}/builds.json") as f:
     BUILDS = {b["id"]: b for b in json.load(f)}
@@ -33,6 +34,11 @@ with open(f"{BUILDS_DIR}/colors.json") as f:
     COLORS = json.load(f)
 
 detector = Detector(WEIGHTS, COLORS)
+# test mode: show every build even if the model doesn't know all its pieces (like the first model, which only
+# knows 10 parts). it's on by default only when the model is missing some parts. force it with
+# BRICKFINDER_TEST_BUILDS=1 or 0
+knows_every_part = all(p in detector.parts for b in BUILDS.values() for p, _, _ in b["pieces"])
+TEST_BUILDS = os.environ.get("BRICKFINDER_TEST_BUILDS", "0" if knows_every_part else "1") == "1"
 # only suggest builds where the detector could find every piece (unless testing)
 if not TEST_BUILDS:
     BUILDS = {i: b for i, b in BUILDS.items() if all(p in detector.parts for p, _, _ in b["pieces"])}
